@@ -80,6 +80,40 @@ class SpatialState:
 
 
 @dataclass(frozen=True)
+class Pose:
+    """二维位姿；x/y 单位米，heading 以正北(+y)为 0°、顺时针为正。"""
+
+    timestamp: float
+    x: float = 0.0
+    y: float = 0.0
+    heading_deg: float = 0.0
+    steps: int = 0
+    source: str = "pdr"
+
+
+@dataclass(frozen=True)
+class Landmark:
+    """已知全局坐标的地标，用于校正/重置位置。"""
+
+    id: str
+    x: float
+    y: float
+    type: str = "landmark"
+
+
+@dataclass(frozen=True)
+class LandmarkObservation:
+    """视觉检测到的地标观测；bearing_deg 为相对用户朝向的水平角（右为正）。"""
+
+    id: str
+    confidence: float
+    distance_m: float | None = None
+    direction: Direction = "front"
+    bearing_deg: float | None = None
+    timestamp: float = 0.0
+
+
+@dataclass(frozen=True)
 class NavigationEvent:
     """交给语音模块的导航建议。"""
 

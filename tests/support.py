@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from math import cos, pi
+from typing import Iterator
+
 from navigation import ImuSample, MotionState, MotionStateEstimator
 
 GRAVITY = 9.81
@@ -16,6 +19,24 @@ def imu(
     ay: float = 0.0,
 ) -> ImuSample:
     return ImuSample(timestamp, ax, ay, az, gyro, heading)
+
+
+def walk_samples(
+    start: float,
+    seconds: float,
+    freq: float = 1.7,
+    amplitude: float = 1.5,
+    dt: float = 0.02,
+    heading: float | None = 0.0,
+) -> Iterator[ImuSample]:
+    """生成单峰步态采样；一个 period 对应一步，用于步数误差测试。"""
+
+    count = int(seconds / dt)
+    for index in range(count):
+        timestamp = start + index * dt
+        phase = 2 * pi * freq * (index * dt)
+        az = GRAVITY + amplitude * (1 - cos(phase)) / 2
+        yield ImuSample(timestamp, 0.0, 0.0, az, 0.0, heading)
 
 
 def feed_walk(

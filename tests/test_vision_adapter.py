@@ -67,6 +67,24 @@ class VisionAdapterTest(unittest.TestCase):
         self.assertEqual(detection.confidence, 0.8)
         self.assertEqual(detection.bbox, (1.0, 2.0, 3.0, 4.0))
 
+    def test_landmark_observation(self):
+        detections = [Detection("door", 0.9, (280.0, 150.0, 360.0, 470.0), landmark_id="door_a")]
+        observations = self.adapter.to_landmark_observations(detections, timestamp=1.0)
+        self.assertEqual(len(observations), 1)
+        self.assertEqual(observations[0].id, "door_a")
+        self.assertEqual(observations[0].direction, "front")
+        self.assertAlmostEqual(observations[0].bearing_deg, 0.0)
+
+    def test_landmark_requires_id(self):
+        detections = [Detection("person", 0.9, (280.0, 150.0, 360.0, 470.0))]
+        self.assertEqual(self.adapter.to_landmark_observations(detections, 1.0), ())
+
+    def test_from_dict_landmark(self):
+        detection = Detection.from_dict(
+            {"label": "door", "score": 0.8, "box": [1, 2, 3, 4], "landmark_id": "door_a"}
+        )
+        self.assertEqual(detection.landmark_id, "door_a")
+
 
 if __name__ == "__main__":
     unittest.main()

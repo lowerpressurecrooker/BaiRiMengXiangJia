@@ -7,10 +7,10 @@ For HACKBRIDGE
 
 ### 三人分工（从左到右）
 
-| 左：成员 A（感知） | 中：成员 B（状态与决策） | 右：成员 C（App 与交互） |
+| 左：成员 A（感知） | 中：成员 B（定位与决策） | 右：成员 C（App 与交互） |
 |---|---|---|
-| 摄像头、目标检测、距离/方向和可通行区域 | IMU 状态估算、风险排序、动作建议和提示去重 | 手机 App、传感器接入、TTS 播报和语音打断 |
-| 输出 `VisionResult` | 接收视觉与 IMU 数据，输出 `NavigationEvent` | 把 IMU 交给 B，把导航事件交给语音模块 |
+| 摄像头、目标检测、距离/方向和可通行区域 | IMU 计步与姿态（PDR）、视觉地标融合定位、避障/导航决策 | 手机 App、传感器接入、TTS 播报和语音打断 |
+| 输出 `VisionResult` / 地标观测 | 接收 IMU 与视觉，输出 `NavInterface`（全局位置＋动作）和 `NavigationEvent` | 把 IMU 交给 B，把导航接口交给语音模块 |
 
 数据流：**A（左）→ B（中）→ C（右）**。
 
@@ -25,14 +25,19 @@ python examples/navigation_demo.py
 
 核心文件：
 
-- `src/navigation/models.py`：A、B、C 共用的数据结构（含 `ImuSample`、`MotionState`、`SpatialState`、`NavigationEvent`）。
+- `src/navigation/models.py`：A、B、C 共用的数据结构（`ImuSample`、`MotionState`、`SpatialState`、`Pose`、`Landmark`、`NavigationEvent` 等）。
 - `src/navigation/motion.py`：从手机 IMU 采样估算静止、行走、转向、停止、上下台阶和跌倒/绊倒。
+- `src/navigation/pdr.py`：计步（`StepDetector`）、步长估计（`StrideLengthEstimator`）与位姿积分（`PdrTracker`）。
+- `src/navigation/fusion.py`：`SensorFusion`，IMU 做预测、视觉地标做坐标重置。
 - `src/navigation/spatial.py`：维护短时间空间状态（朝向、最近转向、可通行区域、障碍物靠近趋势、路口/门口/楼梯附近）。
 - `src/navigation/planner.py`：结合视觉与运动状态生成导航建议，包含动作词表、优先级排序、漏检维持和重复提示抑制。
+- `src/navigation/decision.py`：`DecisionEngine` 状态机，结合目标点与障碍物输出避障/导航指令。
+- `src/navigation/interface.py`：`NavInterface`（全局位置 + 下一步动作）。
 - `src/navigation/app_bridge.py`：App 接线入口，连接视觉输入、IMU 输入和导航事件输出。
-- `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult`（成员 A ↔ B 的接线）。
+- `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult` 和地标观测（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
 - `examples/vision_adapter_demo.py`：把原始检测结果经适配层转成导航事件。
+- `examples/localization_demo.py`：跑通 PDR → 地标重置 → 决策引擎 → `NavInterface`。
 
 ### 统一动作词汇
 
@@ -40,6 +45,16 @@ python examples/navigation_demo.py
 `停下`、`向左`、`向右`、`直行`、`左前方绕行`、`右前方绕行`、`抬脚`、`慢行`、`注意玻璃门`、`请确认方向`。
 
 可用 `from navigation import ACTION_VOCABULARY` 获取完整列表。
+
+### 定位与决策（三个产物 + 验收）
+
+| 产物 | 类 | 对应验收 |
+|---|---|---|
+| `SensorFusion` | `SensorFusion`（`fusion.py`）＋ `PdrTracker`（`pdr.py`） | 计步误差 < 10%；识别地标后重置坐标 |
+| `DecisionEngine` | `DecisionEngine`（`decision.py`） | 结合目标点与障碍输出避障/导航指令 |
+| `NavInterface` | `NavInterface`（`interface.py`） | 输出「方向＋距离＋动作」＋全局位置 |
+
+示例：`examples/localization_demo.py`。测试 `tests/test_pdr.py`、`tests/test_fusion.py`、`tests/test_decision.py` 分别覆盖步数误差、地标重置和方向/距离/动作。
 
 ### 运行测试
 

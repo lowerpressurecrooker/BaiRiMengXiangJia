@@ -10,7 +10,12 @@ from dataclasses import dataclass
 from math import atan, degrees, radians, tan
 from typing import Any, Iterable
 
-from navigation.models import Direction, VisionObject, VisionResult
+from navigation.models import (
+    Direction,
+    LandmarkObservation,
+    VisionObject,
+    VisionResult,
+)
 
 KNOWN_HEIGHTS_M: dict[str, float] = {
     "person": 1.6,
@@ -37,11 +42,15 @@ RISK_BY_LABEL: dict[str, str] = {
 
 @dataclass(frozen=True)
 class Detection:
-    """检测管线输出的单个目标；bbox 为像素坐标 (left, top, right, bottom)。"""
+    """检测管线输出的单个目标；bbox 为像素坐标 (left, top, right, bottom)。
+
+    landmark_id 非空时表示这是已知地标，可用于融合定位。
+    """
 
     label: str
     confidence: float
     bbox: tuple[float, float, float, float]
+    landmark_id: str | None = None
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "Detection":
@@ -52,7 +61,13 @@ class Detection:
         if bbox is None:
             raise ValueError("Detection 缺少 bbox/box 字段")
         left, top, right, bottom = (float(value) for value in bbox)
-        return cls(str(label), float(raw.get("confidence", raw.get("score", 0.0))), (left, top, right, bottom))
+        landmark = raw.get("landmark_id") or raw.get("landmark")
+        return cls(
+            str(label),
+            float(raw.get("confidence", raw.get("score", 0.0))),
+            (left, top, right, bottom),
+            None if landmark is None else str(landmark),
+        )
 
 
 @dataclass(frozen=True)
@@ -92,6 +107,34 @@ class VisionAdapter:
         free_space = self._estimate_free_space(detections)
         return VisionResult(timestamp, objects, free_space)
 
+    def to_landmark_observations(
+        self, detections: Iterable[Detection], timestamp: float
+    ) -> tuple[LandmarkObservation, ...]:
+        """把带 landmark_id 的检测转成地标观测，供融合定位重置坐标。"""
+
+        observations = []
+        for detection in detections:
+            if detection.landmark_id is None or detection.confidence < self.min_confidence:
+                continue
+            label = detection.label.lower()
+            observations.append(
+                LandmarkObservation(
+                    id=detection.landmark_id,
+                    confidence=detection.confidence,
+                    distance_m=self._distance(detection, label),
+                    direction=self._direction(detection),
+                    bearing_deg=self._bearing_deg(detection),
+                    timestamp=timestamp,
+                )
+            )
+        return tuple(observations)
+
+    def _bearing_deg(self, detection: Detection) -> float:
+        left, _, right, _ = detection.bbox
+        center = (left + right) / 2
+        half_width = self.camera.width_px / 2
+        return (center - half_width) / half_width * (self.camera.horizontal_fov_deg / 2)
+
     def _to_object(self, detection: Detection) -> VisionObject:
         label = detection.label.lower()
         distance = self._distance(detection, label)
@@ -104,11 +147,7 @@ class VisionAdapter:
         )
 
     def _direction(self, detection: Detection) -> Direction:
-        left, _, right, _ = detection.bbox
-        center = (left + right) / 2
-        half_width = self.camera.width_px / 2
-        angle_deg = (center - half_width) / half_width * (self.camera.horizontal_fov_deg / 2)
-
+        angle_deg = self._bearing_deg(detection)
         front_limit = self.camera.horizontal_fov_deg * self.front_fraction
         side_limit = self.camera.horizontal_fov_deg * self.side_fraction
         if abs(angle_deg) <= front_limit:
