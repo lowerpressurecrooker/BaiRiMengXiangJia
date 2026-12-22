@@ -28,6 +28,7 @@ from .pdr import PdrTracker, StepDetector, StrideLengthEstimator
 from .planner import ACTION_VOCABULARY, NavigationPlanner
 from .priority import is_urgent, rank, should_interrupt
 from .query import QueryHandler, QueryResponse
+from .segment import NavigationSegmenter
 from .session import SessionEntry, SessionRecorder, vision_summary
 from .spatial import SpatialTracker
 
@@ -47,6 +48,7 @@ __all__ = [
     "NavigationCore",
     "NavigationEvent",
     "NavigationPlanner",
+    "NavigationSegmenter",
     "PdrTracker",
     "PlannerConfig",
     "Pose",

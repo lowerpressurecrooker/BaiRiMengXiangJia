@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from .decision import DecisionEngine
 from .fusion import SensorFusion
@@ -105,6 +105,28 @@ class NavigationCore:
                 query_text, response, self._last_timestamp or None
             )
         return response
+
+    def export_state(self) -> dict[str, object]:
+        """导出可恢复的状态（目标/路径进度 + 当前位姿），用于断点恢复。"""
+
+        return {"decision": self.decision.to_dict(), "pose": asdict(self.fusion.pose())}
+
+    def import_state(self, state: dict[str, object]) -> None:
+        """从 `export_state()` 的结果恢复路径进度与位姿。"""
+
+        self.decision.restore(state.get("decision") or {})
+        pose_data = state.get("pose")
+        if pose_data:
+            self.fusion.reset_pose(
+                Pose(
+                    timestamp=float(pose_data.get("timestamp", 0.0)),
+                    x=float(pose_data.get("x", 0.0)),
+                    y=float(pose_data.get("y", 0.0)),
+                    heading_deg=float(pose_data.get("heading_deg", 0.0)),
+                    steps=int(pose_data.get("steps", 0)),
+                    source=str(pose_data.get("source", "pdr")),
+                )
+            )
 
     @property
     def pose(self) -> Pose:

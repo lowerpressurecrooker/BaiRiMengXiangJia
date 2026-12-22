@@ -4,3 +4,7 @@ __pycache__/
 venv/
 .idea/
 .vscode/
+app_config.json
+app_session.json
+session.json
+

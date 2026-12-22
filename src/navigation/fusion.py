@@ -69,6 +69,15 @@ class SensorFusion:
             return self.last_pose
         return self.pdr.pose(0.0)
 
+    def reset_pose(self, pose: Pose) -> None:
+        """把 PDR 状态直接设为给定位姿，用于断点恢复。"""
+
+        self.pdr.x = pose.x
+        self.pdr.y = pose.y
+        self.pdr.heading_deg = pose.heading_deg
+        self.pdr.steps = pose.steps
+        self.last_pose = pose
+
     def _best_observation(
         self, observations: tuple[LandmarkObservation, ...]
     ) -> LandmarkObservation | None:

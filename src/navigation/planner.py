@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from .announce import AnnouncementGate
 from .models import MotionState, NavigationEvent, SpatialState, VisionObject, VisionResult
+from .segment import NavigationSegmenter
 from .spatial import DOOR_TYPES, JUNCTION_TYPES, STAIR_TYPES, SpatialTracker
 
 STOP = "停下"
@@ -45,6 +46,7 @@ class NavigationPlanner:
     ttc_high_s: float = 2.0
     tracker: SpatialTracker = field(default_factory=SpatialTracker)
     gate: AnnouncementGate = field(default_factory=AnnouncementGate)
+    segmenter: NavigationSegmenter | None = None
     _last_key: tuple[str, str, str] | None = None
     _last_time: float = float("-inf")
 
@@ -76,6 +78,13 @@ class NavigationPlanner:
             event = self._obstacle_event(now, max(candidates, key=self._urgency), state)
         else:
             event = self._maintained_event(now, motion, state)
+
+        if self.segmenter is not None:
+            boundary = self.segmenter.update(
+                motion, state, obstacle_active=event is not None, now=now
+            )
+            if event is None and boundary is not None:
+                event = boundary
         return self.gate.filter(event, now)
 
     def _obstacle_event(

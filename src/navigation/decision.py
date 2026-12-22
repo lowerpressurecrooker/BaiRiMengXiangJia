@@ -57,6 +57,43 @@ class DecisionEngine:
         self.goal = None
         self.state = IDLE
 
+    def to_dict(self) -> dict[str, object]:
+        """导出标定与路径状态，用于断点恢复。"""
+
+        return {
+            "goal": list(self.goal) if self.goal is not None else None,
+            "waypoints": [list(point) for point in self.waypoints],
+            "waypoint_index": self.waypoint_index,
+            "state": self.state,
+            "arrival_radius_m": self.arrival_radius_m,
+            "guidance_interval_s": self.guidance_interval_s,
+            "heading_band_deg": self.heading_band_deg,
+        }
+
+    def restore(self, data: dict[str, object]) -> None:
+        """从 `to_dict()` 的结果恢复目标点与路径进度。"""
+
+        waypoints = data.get("waypoints") or []
+        self.waypoints = [(float(x), float(y)) for x, y in waypoints]  # type: ignore[misc]
+        self.waypoint_index = int(data.get("waypoint_index", 0) or 0)
+        if self.waypoints:
+            self.waypoint_index = min(self.waypoint_index, len(self.waypoints) - 1)
+            self.goal = self.waypoints[self.waypoint_index]
+        elif data.get("goal"):
+            goal = data["goal"]
+            self.goal = (float(goal[0]), float(goal[1]))  # type: ignore[index]
+        else:
+            self.goal = None
+
+        self.arrival_radius_m = float(data.get("arrival_radius_m", self.arrival_radius_m))
+        self.guidance_interval_s = float(
+            data.get("guidance_interval_s", self.guidance_interval_s)
+        )
+        self.heading_band_deg = float(data.get("heading_band_deg", self.heading_band_deg))
+        self.state = str(data.get("state", self.state))
+        self._last_action = None
+        self._last_time = float("-inf")
+
     def update(
         self, vision: VisionResult, motion: MotionState, pose: Pose
     ) -> NavInterface:
@@ -140,6 +177,8 @@ class DecisionEngine:
             timestamp=now, position=pose, state=state, action=action, event=event,
             priority=priority, text=text, distance_m=distance_m,
             distance_to_goal_m=distance_to_goal_m, direction_to_goal=direction_to_goal,
+            waypoint_index=self.waypoint_index if self.waypoints else None,
+            waypoints_total=len(self.waypoints) or None,
             speak=speak,
         )  # type: ignore[arg-type]
 

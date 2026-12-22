@@ -38,11 +38,13 @@ python examples/navigation_demo.py
 - `src/navigation/session.py`：`SessionRecorder`，把每帧导航事件与用户追问存成可回放 JSON 日志，用于验收和复现。
 - `src/navigation/announce.py`：`AnnouncementGate`，连续障碍/岔路的去重状态机：岔路闩锁只播报一次、动作抖动抑制。
 - `src/navigation/config.py`：`NavigationConfig`，集中所有阈值，支持 JSON 读写与套用到各组件（可直接读取 `calibrate_imu.py` 的输出）。
+- `src/navigation/segment.py`：`NavigationSegmenter`，上下台阶/连续障碍的分段状态机，只在进入/离开时提示一次。
 - `src/navigation/app_bridge.py`：`NavigationCore` 统一入口，串联运动状态、融合定位与决策引擎，输出 `NavInterface`，并通过 `answer_query()` 应答追问。
 - `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult` 和地标观测（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
 - `examples/vision_adapter_demo.py`：把原始检测结果经适配层转成导航事件。
 - `examples/localization_demo.py`：跑通 PDR → 地标重置 → 决策引擎 → `NavInterface`。
+- `examples/app_config_demo.py`：模拟 App 启动：加载配置 → 设路径 → 断点恢复 → 保存会话。
 
 ### 统一动作词汇
 
@@ -133,6 +135,37 @@ config.save("config.json")
 ```
 
 注意 `apply_core` 会替换 `motion_estimator` 实例（IMU 估计器带窗口状态）；其余组件就地更新。测试见 `tests/test_config.py`。
+
+### 上下台阶与连续障碍分段
+
+给 `NavigationPlanner` 挂上 `NavigationSegmenter` 后，一段台阶或一串障碍只提示一次，并在结束时给出收尾提示：
+
+```python
+from navigation import NavigationPlanner, NavigationSegmenter
+
+planner = NavigationPlanner()
+planner.segmenter = NavigationSegmenter(exit_gap_s=1.5)  # 默认关闭
+```
+
+- 进入台阶：`stairs_start` → “台阶开始，请抬脚，慢行。”
+- 离开台阶：`stairs_end` → “台阶结束，可以继续前进。”
+- 离开障碍：`clear` → “障碍已通过，可以继续前进。”
+
+段的离开带滞回（`exit_gap_s` 内的空档不算离开）。测试见 `tests/test_segment.py`。
+
+### 路径点断点恢复
+
+`DecisionEngine` 的路径进度与位姿可导出、可恢复，用于 App 被杀后继续导航：
+
+```python
+state = core.export_state()          # 目标/路径进度 + 当前位姿
+open("state.json", "w").write(json.dumps(state))
+# 重启后：
+core2 = NavigationCore.create()
+core2.import_state(json.loads(open("state.json").read()))
+```
+
+`NavInterface` 还带有 `waypoint_index` 与 `waypoints_total`，方便界面显示“第几个点”。测试见 `tests/test_resume.py`。
 
 ### 路径点与 TTC
 

@@ -21,6 +21,8 @@ class NavInterface:
     distance_m: float | None = None
     distance_to_goal_m: float | None = None
     direction_to_goal: Direction | None = None
+    waypoint_index: int | None = None
+    waypoints_total: int | None = None
     speak: bool = True
 
     def to_dict(self) -> dict[str, object]:
