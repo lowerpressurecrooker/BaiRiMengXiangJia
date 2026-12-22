@@ -27,6 +27,8 @@ class DecisionEngine:
 
     planner: NavigationPlanner = field(default_factory=NavigationPlanner)
     goal: tuple[float, float] | None = None
+    waypoints: list[tuple[float, float]] = field(default_factory=list)
+    waypoint_index: int = 0
     arrival_radius_m: float = 1.0
     guidance_interval_s: float = 2.0
     heading_band_deg: float = 20.0
@@ -35,11 +37,23 @@ class DecisionEngine:
     _last_time: float = field(default=float("-inf"), init=False)
 
     def set_goal(self, x: float, y: float) -> None:
-        self.goal = (x, y)
+        self.set_path([(x, y)])
+
+    def set_path(self, waypoints: list[tuple[float, float]]) -> None:
+        """设置一串路径点；到达一个后自动切换到下一个。"""
+
+        points = [(float(x), float(y)) for x, y in waypoints]
+        if not points:
+            raise ValueError("path 至少需要一个路径点")
+        self.waypoints = points
+        self.waypoint_index = 0
+        self.goal = points[0]
         self.state = NAVIGATING
         self._last_action = None
 
     def clear_goal(self) -> None:
+        self.waypoints = []
+        self.waypoint_index = 0
         self.goal = None
         self.state = IDLE
 
@@ -61,12 +75,17 @@ class DecisionEngine:
 
         distance, bearing = self._goal_vector(pose)
         if distance <= self.arrival_radius_m:
-            self.state = ARRIVED
-            speak = self._should_speak(now, ARRIVAL_ACTION)
-            return self._build(
-                now, pose, ARRIVED, ARRIVAL_ACTION, "arrived", "normal",
-                ARRIVAL_RADIUS_HINT, distance_to_goal_m=distance, speak=speak,
-            )
+            while self._advance_waypoint():
+                distance, bearing = self._goal_vector(pose)
+                if distance > self.arrival_radius_m:
+                    break
+            if distance <= self.arrival_radius_m:
+                self.state = ARRIVED
+                speak = self._should_speak(now, ARRIVAL_ACTION)
+                return self._build(
+                    now, pose, ARRIVED, ARRIVAL_ACTION, "arrived", "normal",
+                    ARRIVAL_RADIUS_HINT, distance_to_goal_m=distance, speak=speak,
+                )
 
         self.state = NAVIGATING
         action, direction = self._heading_action(bearing)
@@ -85,6 +104,16 @@ class DecisionEngine:
         distance = hypot(dx, dy)
         bearing = degrees(atan2(dx, dy))
         return distance, _normalize(bearing - pose.heading_deg)
+
+    def _advance_waypoint(self) -> bool:
+        """切换到下一个路径点；已是最后一个则返回 False。"""
+
+        if self.waypoint_index + 1 >= len(self.waypoints):
+            return False
+        self.waypoint_index += 1
+        self.goal = self.waypoints[self.waypoint_index]
+        self._last_action = None
+        return True
 
     def _heading_action(self, bearing_deg: float) -> tuple[str, Direction]:
         if abs(bearing_deg) <= self.heading_band_deg:

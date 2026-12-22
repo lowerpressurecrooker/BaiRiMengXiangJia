@@ -40,6 +40,8 @@ class NavigationPlanner:
     confidence_threshold: float = 0.45
     stationary_confidence_threshold: float = 0.6
     close_distance_m: float = 0.9
+    ttc_critical_s: float = 1.0
+    ttc_high_s: float = 2.0
     tracker: SpatialTracker = field(default_factory=SpatialTracker)
     _last_key: tuple[str, str, str] | None = None
     _last_time: float = float("-inf")
@@ -175,6 +177,12 @@ class NavigationPlanner:
             rank = max(rank, 2)
             if not (state.left_passable or state.right_passable):
                 rank = 3
+        ttc = state.time_to_collision_s
+        if ttc is not None:
+            if ttc <= self.ttc_critical_s:
+                rank = 3
+            elif ttc <= self.ttc_high_s:
+                rank = max(rank, 2)
         return ("low", "normal", "high", "critical")[rank]
 
     def _emit(

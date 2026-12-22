@@ -56,14 +56,29 @@ class SpatialTrackerTest(unittest.TestCase):
         )
         self.assertEqual(tracker.snapshot(1.0).zone, "stairs")
 
-    def test_memory_expired(self):
-        tracker = SpatialTracker(memory_seconds=1.0)
+    def test_time_to_collision(self):
+        tracker = SpatialTracker()
         tracker.observe_vision(
-            VisionResult(1.0, objects=(VisionObject("box", 0.9, "front", 2.0, "high"),))
+            VisionResult(1.0, objects=(VisionObject("box", 0.9, "front", 2.0, "normal"),))
         )
-        snapshot = tracker.snapshot(2.5)
-        self.assertIsNone(snapshot.recent_obstacle)
-        self.assertFalse(snapshot.obstacle_approaching)
+        tracker.observe_vision(
+            VisionResult(2.0, objects=(VisionObject("box", 0.9, "front", 1.0, "normal"),))
+        )
+        snapshot = tracker.snapshot(2.0)
+        self.assertAlmostEqual(snapshot.closing_speed_m_s, 1.0, delta=1e-6)
+        self.assertAlmostEqual(snapshot.time_to_collision_s, 1.0, delta=1e-6)
+
+    def test_receding_has_no_ttc(self):
+        tracker = SpatialTracker()
+        tracker.observe_vision(
+            VisionResult(1.0, objects=(VisionObject("box", 0.9, "front", 1.0, "normal"),))
+        )
+        tracker.observe_vision(
+            VisionResult(2.0, objects=(VisionObject("box", 0.9, "front", 2.0, "normal"),))
+        )
+        snapshot = tracker.snapshot(2.0)
+        self.assertLess(snapshot.closing_speed_m_s, 0.0)
+        self.assertIsNone(snapshot.time_to_collision_s)
 
 
 if __name__ == "__main__":

@@ -41,6 +41,9 @@ class NavigationCore:
     def set_goal(self, x: float, y: float) -> None:
         self.decision.set_goal(x, y)
 
+    def set_path(self, waypoints: list[tuple[float, float]]) -> None:
+        self.decision.set_path(waypoints)
+
     def clear_goal(self) -> None:
         self.decision.clear_goal()
 

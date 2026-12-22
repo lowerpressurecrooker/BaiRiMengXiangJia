@@ -41,7 +41,7 @@ def main() -> None:
     print("After landmark reset:", reset)
 
     engine = DecisionEngine()
-    engine.set_goal(5.0, 8.0)
+    engine.set_path([(5.0, 8.0), (12.0, 8.0)])
     motion = MotionState(timestamp, "walking")
     print("Navigating:", engine.update(VisionResult(timestamp, objects=()), motion, fusion.pose()).to_dict())
 

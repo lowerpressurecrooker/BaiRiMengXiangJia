@@ -65,6 +65,20 @@ class DecisionEngineTest(unittest.TestCase):
         self.assertTrue(first.speak)
         self.assertFalse(second.speak)
 
+    def test_waypoints_advance_on_arrival(self):
+        engine = DecisionEngine()
+        engine.set_path([(0.0, 0.5), (0.0, 10.0)])
+        result = engine.update(VisionResult(1.0, objects=()), WALK, POSE)
+        self.assertEqual(engine.waypoint_index, 1)
+        self.assertEqual(result.state, "navigating")
+        self.assertAlmostEqual(result.distance_to_goal_m, 10.0, delta=1e-6)
+
+    def test_final_waypoint_arrival(self):
+        engine = DecisionEngine()
+        engine.set_path([(0.0, 0.5), (0.5, 0.0)])
+        result = engine.update(VisionResult(1.0, objects=()), WALK, POSE)
+        self.assertEqual(result.state, "arrived")
+
 
 if __name__ == "__main__":
     unittest.main()

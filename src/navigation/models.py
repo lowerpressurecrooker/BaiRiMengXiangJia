@@ -74,6 +74,8 @@ class SpatialState:
     left_passable: bool | None = None
     right_passable: bool | None = None
     obstacle_approaching: bool = False
+    closing_speed_m_s: float | None = None
+    time_to_collision_s: float | None = None
     zone: str | None = None
     recent_obstacle: VisionObject | None = None
     recent_obstacle_age_s: float | None = None

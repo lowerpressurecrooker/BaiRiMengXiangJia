@@ -115,6 +115,27 @@ class PlannerTest(unittest.TestCase):
         later = planner.update(obstacle_vision(4.5), MotionState(4.5, "walking"))
         self.assertIsNotNone(later)
 
+    def test_ttc_escalates_priority(self):
+        planner = NavigationPlanner()
+        first = planner.update(
+            VisionResult(
+                1.0,
+                objects=(VisionObject("box", 0.9, "front", 2.0, "normal"),),
+                free_space={"front": True, "left": False, "right": False},
+            ),
+            WALK,
+        )
+        self.assertEqual(first.priority, "normal")
+        second = planner.update(
+            VisionResult(
+                2.0,
+                objects=(VisionObject("box", 0.9, "front", 1.0, "normal"),),
+                free_space={"front": True, "left": True, "right": False},
+            ),
+            MotionState(2.0, "walking"),
+        )
+        self.assertEqual(second.priority, "critical")
+
 
 if __name__ == "__main__":
     unittest.main()

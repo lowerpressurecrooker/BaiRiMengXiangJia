@@ -72,6 +72,11 @@ interface = core.on_vision_result(vision)                  # 视觉 -> NavInterf
 
 `on_vision_result` 返回 `NavInterface`（含 `position` 与 `action`）；首个 IMU 采样之前返回 `None`。
 
+### 路径点与 TTC
+
+- `DecisionEngine.set_path([(x1, y1), (x2, y2), ...])` 支持多目标路径点，到达一个后自动切换到下一个，最后一个才播报「到达目的地」。
+- `SpatialTracker` 由距离时间序列估计闭合速度与碰撞时间 `time_to_collision_s`；`NavigationPlanner` 在 `TTC ≤ ttc_critical_s`（默认 1s）时把优先级升到 `critical`，`≤ ttc_high_s`（默认 2s）升到 `high`。
+
 ### 运行测试
 
 使用标准库 `unittest`，无需额外依赖。在仓库根目录运行（`tests/__init__.py` 会自动把 `src` 加入路径）：

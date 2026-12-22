@@ -34,6 +34,7 @@ class SpatialTracker:
     _obstacle_time: float = field(default=float("-inf"), init=False)
     _distances: deque[tuple[float, float]] = field(default_factory=deque, init=False)
     _approaching: bool = field(default=False, init=False)
+    _closing_speed: float | None = field(default=None, init=False)
     _zone: str | None = field(default=None, init=False)
     _zone_time: float = field(default=float("-inf"), init=False)
 
@@ -69,6 +70,7 @@ class SpatialTracker:
         ):
             self._distances.popleft()
         self._approaching = self._is_approaching()
+        self._closing_speed = self._compute_closing_speed()
 
         zone = _zone_for(target)
         if zone is not None:
@@ -101,6 +103,13 @@ class SpatialTracker:
             now - self._obstacle_time if recent_obstacle is not None else None
         )
 
+        closing_speed = None
+        time_to_collision = None
+        if recent_obstacle is not None and recent_obstacle.distance_m is not None:
+            closing_speed = self._closing_speed
+            if closing_speed is not None and closing_speed > 0:
+                time_to_collision = recent_obstacle.distance_m / closing_speed
+
         zone = self._zone if now - self._zone_time <= self.memory_seconds else None
         if front_passable is False and (left_passable or right_passable):
             zone = "junction"
@@ -114,6 +123,8 @@ class SpatialTracker:
             left_passable=left_passable,
             right_passable=right_passable,
             obstacle_approaching=self._approaching and recent_obstacle is not None,
+            closing_speed_m_s=closing_speed,
+            time_to_collision_s=time_to_collision,
             zone=zone,
             recent_obstacle=recent_obstacle,
             recent_obstacle_age_s=obstacle_age,
@@ -133,6 +144,17 @@ class SpatialTracker:
         if last_time - first_time <= 0:
             return False
         return first_distance - last_distance >= self.approach_drop_m
+
+    def _compute_closing_speed(self) -> float | None:
+        """窗口内的闭合速度（米/秒）；未在靠近时返回较小/负值。"""
+
+        if len(self._distances) < 2:
+            return None
+        first_time, first_distance = self._distances[0]
+        last_time, last_distance = self._distances[-1]
+        if last_time - first_time <= 0:
+            return None
+        return (first_distance - last_distance) / (last_time - first_time)
 
 
 def _zone_for(obj: VisionObject) -> str | None:
