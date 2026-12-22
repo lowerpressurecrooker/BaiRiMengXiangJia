@@ -25,10 +25,37 @@ python examples/navigation_demo.py
 
 核心文件：
 
-- `src/navigation/models.py`：A、B、C 共用的数据结构。
-- `src/navigation/motion.py`：从手机 IMU 采样估算行走、静止和转向。
-- `src/navigation/planner.py`：结合视觉与运动状态生成导航建议。
+- `src/navigation/models.py`：A、B、C 共用的数据结构（含 `ImuSample`、`MotionState`、`SpatialState`、`NavigationEvent`）。
+- `src/navigation/motion.py`：从手机 IMU 采样估算静止、行走、转向、停止、上下台阶和跌倒/绊倒。
+- `src/navigation/spatial.py`：维护短时间空间状态（朝向、最近转向、可通行区域、障碍物靠近趋势、路口/门口/楼梯附近）。
+- `src/navigation/planner.py`：结合视觉与运动状态生成导航建议，包含动作词表、优先级排序、漏检维持和重复提示抑制。
 - `src/navigation/app_bridge.py`：App 接线入口，连接视觉输入、IMU 输入和导航事件输出。
-- `examples/navigation_demo.py`：使用模拟数据跑通一次导航流程。
+- `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
 
-IMU 阈值目前是可调试的起步值，需要用目标手机实测校准；模块本身不采集手机传感器，也不播放语音。
+### 统一动作词汇
+
+导航建议只使用有限动作，避免语音提示复杂化：
+`停下`、`向左`、`向右`、`直行`、`左前方绕行`、`右前方绕行`、`抬脚`、`慢行`、`注意玻璃门`、`请确认方向`。
+
+可用 `from navigation import ACTION_VOCABULARY` 获取完整列表。
+
+### 运行测试
+
+使用标准库 `unittest`，无需额外依赖。在仓库根目录运行（`tests/__init__.py` 会自动把 `src` 加入路径）：
+
+```powershell
+python -m unittest discover -q
+```
+
+### 用真实日志校准 IMU 阈值
+
+`MotionStateEstimator` 的阈值是起步值。把手机导出的 IMU 日志存成 CSV 后运行：
+
+```powershell
+python scripts/calibrate_imu.py path/to/imu_log.csv
+python scripts/calibrate_imu.py path/to/imu_log.csv --output thresholds.json
+```
+
+脚本会统计动态加速度、角速度和垂直方向的分位数，并给出建议阈值，可直接覆盖 `MotionStateEstimator` 的同名字段。CSV 至少需要时间戳和三轴加速度列，角速度、朝向和磁力计可选，列名支持常见别名。
+
+IMU 阈值和空间记忆时长目前都是可调试的起步值，需要用目标手机实测校准；模块本身不采集手机传感器，也不播放语音。

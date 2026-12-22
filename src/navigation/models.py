@@ -43,7 +43,10 @@ class MotionState:
 
 @dataclass(frozen=True)
 class ImuSample:
-    """单次 IMU 采样；加速度单位 m/s²，角速度单位 deg/s。"""
+    """单次 IMU 采样；加速度单位 m/s²，角速度单位 deg/s。
+
+    heading_deg 可来自手机方向信息；磁力计字段用于在缺少朝向时兜底估算。
+    """
 
     timestamp: float
     acceleration_x: float
@@ -51,6 +54,29 @@ class ImuSample:
     acceleration_z: float
     gyro_z_deg_s: float
     heading_deg: float | None = None
+    magnetic_x: float | None = None
+    magnetic_y: float | None = None
+    magnetic_z: float | None = None
+
+
+@dataclass(frozen=True)
+class SpatialState:
+    """短时间内维护的空间状态快照，供导航决策使用。
+
+    zone 取值如 "junction"、"door"、"stairs"，用于识别路口、门口和楼梯附近。
+    """
+
+    timestamp: float
+    heading_deg: float | None = None
+    last_turn: str | None = None
+    last_turn_age_s: float | None = None
+    front_passable: bool | None = None
+    left_passable: bool | None = None
+    right_passable: bool | None = None
+    obstacle_approaching: bool = False
+    zone: str | None = None
+    recent_obstacle: VisionObject | None = None
+    recent_obstacle_age_s: float | None = None
 
 
 @dataclass(frozen=True)
