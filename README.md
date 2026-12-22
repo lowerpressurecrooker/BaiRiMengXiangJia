@@ -33,7 +33,7 @@ python examples/navigation_demo.py
 - `src/navigation/planner.py`：结合视觉与运动状态生成导航建议，包含动作词表、优先级排序、漏检维持和重复提示抑制。
 - `src/navigation/decision.py`：`DecisionEngine` 状态机，结合目标点与障碍物输出避障/导航指令。
 - `src/navigation/interface.py`：`NavInterface`（全局位置 + 下一步动作）。
-- `src/navigation/app_bridge.py`：App 接线入口，连接视觉输入、IMU 输入和导航事件输出。
+- `src/navigation/app_bridge.py`：`NavigationCore` 统一入口，串联运动状态、融合定位与决策引擎，输出 `NavInterface`。
 - `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult` 和地标观测（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
 - `examples/vision_adapter_demo.py`：把原始检测结果经适配层转成导航事件。
@@ -55,6 +55,22 @@ python examples/navigation_demo.py
 | `NavInterface` | `NavInterface`（`interface.py`） | 输出「方向＋距离＋动作」＋全局位置 |
 
 示例：`examples/localization_demo.py`。测试 `tests/test_pdr.py`、`tests/test_fusion.py`、`tests/test_decision.py` 分别覆盖步数误差、地标重置和方向/距离/动作。
+
+### 统一入口
+
+`NavigationCore` 是唯一入口，串联三个产物：
+
+```python
+core = NavigationCore.create()
+core.add_landmark(Landmark("door_a", 5.0, 0.0))
+core.set_goal(5.0, 8.0)
+
+pose = core.on_sensor_sample(sample)                       # IMU -> PDR 位姿
+core.on_landmark_observations(observations)                # 地标 -> 坐标重置
+interface = core.on_vision_result(vision)                  # 视觉 -> NavInterface
+```
+
+`on_vision_result` 返回 `NavInterface`（含 `position` 与 `action`）；首个 IMU 采样之前返回 `None`。
 
 ### 运行测试
 

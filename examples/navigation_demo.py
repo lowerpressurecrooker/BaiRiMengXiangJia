@@ -29,7 +29,8 @@ def feed_walking(
 
 
 def show(label: str, event) -> None:
-    print(f"[{label}] {event.text if event else '（无提示）'}")
+    text = event.text if event else ""
+    print(f"[{label}] {text or '（无提示）'}")
 
 
 def main() -> None:
