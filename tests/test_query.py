@@ -66,6 +66,36 @@ class QueryHandlerTest(unittest.TestCase):
         self.assertTrue(response.handled)
         self.assertIn("稍等", response.text)
 
+    def test_how_to_walk_uses_last_goal_action(self):
+        core = NavigationCore.create()
+        core.set_goal(0.0, 10.0)
+        timestamp = 1.0
+        for sample in walk_samples(1.0, 6.0, heading=0.0):
+            core.on_sensor_sample(sample)
+            timestamp = sample.timestamp
+        core.on_vision_result(VisionResult(timestamp, objects=()))
+        response = core.answer_query("接下来怎么走")
+        self.assertTrue(response.handled)
+        self.assertIn("直行", response.text)
+
+    def test_eta_without_goal(self):
+        core, _ = feeding_core_with_obstacle()
+        response = core.answer_query("还有多远")
+        self.assertTrue(response.handled)
+        self.assertIn("没有设定目的地", response.text)
+
+    def test_eta_with_goal(self):
+        core = NavigationCore.create()
+        core.set_goal(0.0, 10.0)
+        timestamp = 1.0
+        for sample in walk_samples(1.0, 4.0, heading=0.0):
+            core.on_sensor_sample(sample)
+            timestamp = sample.timestamp
+        core.on_vision_result(VisionResult(timestamp, objects=()))
+        response = core.answer_query("多久能到")
+        self.assertTrue(response.handled)
+        self.assertIn("距目标约", response.text)
+
 
 if __name__ == "__main__":
     unittest.main()

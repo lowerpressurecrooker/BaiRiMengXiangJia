@@ -81,6 +81,8 @@ C 的语音模块把识别到的用户问题或命令转成文字，交给 `Navi
 ```python
 response = core.answer_query("左边能走吗")   # -> QueryResponse(text="左侧可以通行。")
 response = core.answer_query("前面是什么")   # 描述前方最近障碍或区域
+response = core.answer_query("接下来怎么走") # 返回下一步动作（如“请直行。”）
+response = core.answer_query("还有多远")     # 返回距目标距离与粗略用时
 response = core.answer_query("再说一遍")     # 重复上一条导航提示
 response = core.answer_query("停")           # action="停下"，priority="high"
 ```

@@ -85,7 +85,12 @@ class NavigationCore:
             state = self.decision.planner.tracker.snapshot(self._last_timestamp)
         last_text = self._last_interface.text if self._last_interface else None
         last_action = self._last_interface.action if self._last_interface else None
-        return self.query_handler.answer(query_text, state, last_text, last_action)
+        distance_to_goal = (
+            self._last_interface.distance_to_goal_m if self._last_interface else None
+        )
+        return self.query_handler.answer(
+            query_text, state, last_text, last_action, distance_to_goal
+        )
 
     @property
     def pose(self) -> Pose:

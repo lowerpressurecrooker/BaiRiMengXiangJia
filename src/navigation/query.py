@@ -12,9 +12,12 @@ from .models import SpatialState
 from .planner import STOP
 
 _MEMORY_S = 3.0
+_WALK_SPEED_M_S = 1.2
 _STOP_WORDS = ("停", "停下", "别动", "停止", "不要走")
 _REPEAT_WORDS = ("再说一遍", "重复", "没听清", "再说一次")
 _FRONT_WORDS = ("前面", "前方", "前边", "正前方", "什么", "还有啥")
+_HOWTO_WORDS = ("怎么走", "往哪走", "往哪边走", "下一步", "接下来怎么走")
+_ETA_WORDS = ("还有多远", "多远", "多久到", "多久能到", "到哪了", "到了吗")
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,7 @@ class QueryHandler:
         state: SpatialState | None,
         last_text: str | None = None,
         last_action: str | None = None,
+        distance_to_goal_m: float | None = None,
     ) -> QueryResponse:
         query = query_text.strip()
 
@@ -50,6 +54,16 @@ class QueryHandler:
             if last_text:
                 return QueryResponse(True, last_text, last_action)
             return QueryResponse(True, "目前没有需要重复的提示。")
+
+        if any(word in query for word in _ETA_WORDS):
+            return QueryResponse(True, _eta_text(distance_to_goal_m))
+
+        if any(word in query for word in _HOWTO_WORDS):
+            if last_action:
+                return QueryResponse(True, f"请{last_action}。", last_action)
+            if state is None:
+                return QueryResponse(True, "我还没看清周围环境，请稍等。")
+            return QueryResponse(True, _front_text(state))
 
         if state is None:
             return QueryResponse(True, "我还没看清周围环境，请稍等。")
@@ -62,6 +76,15 @@ class QueryHandler:
             return QueryResponse(True, _front_text(state))
 
         return QueryResponse(False, "")
+
+
+def _eta_text(distance_to_goal_m: float | None) -> str:
+    if distance_to_goal_m is None:
+        return "还没有设定目的地。"
+    if distance_to_goal_m <= 1.0:
+        return "你已经到达目的地附近。"
+    seconds = distance_to_goal_m / _WALK_SPEED_M_S
+    return f"距目标约 {distance_to_goal_m:.1f} 米，大约需要 {seconds:.0f} 秒。"
 
 
 def _side_text(side: str, passable: bool | None) -> str:
