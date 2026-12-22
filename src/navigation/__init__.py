@@ -4,6 +4,7 @@ from .announce import AnnouncementGate
 from .app_bridge import NavigationCore
 from .config import (
     AnnounceConfig,
+    FusionConfig,
     MotionConfig,
     NavigationConfig,
     PlannerConfig,
@@ -12,6 +13,7 @@ from .config import (
 from .decision import DecisionEngine
 from .fusion import SensorFusion
 from .interface import NavInterface
+from .loop import NavigationLoop
 from .models import (
     ImuSample,
     Landmark,
@@ -37,6 +39,7 @@ __all__ = [
     "AnnounceConfig",
     "AnnouncementGate",
     "DecisionEngine",
+    "FusionConfig",
     "ImuSample",
     "Landmark",
     "LandmarkObservation",
@@ -47,6 +50,7 @@ __all__ = [
     "NavigationConfig",
     "NavigationCore",
     "NavigationEvent",
+    "NavigationLoop",
     "NavigationPlanner",
     "NavigationSegmenter",
     "PdrTracker",

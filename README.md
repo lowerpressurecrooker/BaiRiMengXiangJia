@@ -39,6 +39,9 @@ python examples/navigation_demo.py
 - `src/navigation/announce.py`：`AnnouncementGate`，连续障碍/岔路的去重状态机：岔路闩锁只播报一次、动作抖动抑制。
 - `src/navigation/config.py`：`NavigationConfig`，集中所有阈值，支持 JSON 读写与套用到各组件（可直接读取 `calibrate_imu.py` 的输出）。
 - `src/navigation/segment.py`：`NavigationSegmenter`，上下台阶/连续障碍的分段状态机，只在进入/离开时提示一次。
+- `src/navigation/loop.py`：`NavigationLoop`，解耦 IMU 高频与视觉低频的集成入口。
+- `src/navigation/simulation.py`：模拟 IMU 采样生成器，示例与测试共用。
+- `src/vision/smoothing.py`：`VisionSmoother`，按短窗口命中与置信度平滑，减少检测抖动。
 - `src/navigation/app_bridge.py`：`NavigationCore` 统一入口，串联运动状态、融合定位与决策引擎，输出 `NavInterface`，并通过 `answer_query()` 应答追问。
 - `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult` 和地标观测（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
@@ -120,7 +123,7 @@ loaded.replay(lambda entry: print(entry.to_dict())) # 按顺序回放
 
 ### 统一配置
 
-`NavigationConfig` 把 `MotionStateEstimator`、`SpatialTracker`、`NavigationPlanner`、`AnnouncementGate` 的阈值集中管理：
+`NavigationConfig` 把 `MotionStateEstimator`、`SpatialTracker`、`NavigationPlanner`、`AnnouncementGate`、`SensorFusion` 的阈值集中管理：
 
 ```python
 from navigation import NavigationConfig
@@ -166,6 +169,53 @@ core2.import_state(json.loads(open("state.json").read()))
 ```
 
 `NavInterface` 还带有 `waypoint_index` 与 `waypoints_total`，方便界面显示“第几个点”。测试见 `tests/test_resume.py`。
+
+### 视觉时间平滑
+
+`VisionSmoother` 在检测器与决策之间降抖：按“标签 + 粗略方位”聚合短窗口，只有稳定出现（`min_hits`）且平滑置信度达标（`min_confidence`）的目标才放行。
+
+```python
+from vision import Detection, VisionSmoother
+
+smoother = VisionSmoother(min_hits=2, min_confidence=0.4)
+stable = smoother.update(detections)   # 逐帧调用，返回放行后的检测
+```
+
+测试见 `tests/test_vision_smoothing.py`。
+
+### 地标重置异常值剔除
+
+`SensorFusion` 默认接受任何有效地标校正（保持原行为）；设置 `max_jump_m` 后，若推算坐标与当前位姿偏差过大则拒绝该次校正：
+
+```python
+fusion = SensorFusion(max_jump_m=2.0)
+```
+
+可在 `NavigationConfig.fusion` 中配置并随 `apply_core` 生效。测试见 `tests/test_fusion_gating.py`。
+
+### 实时节奏
+
+`NavigationLoop` 让 IMU 与视觉按各自频率喂入：IMU 每条都推进位姿，视觉按 `vision_period_s` 节流。
+
+```python
+from navigation import NavigationLoop
+
+loop = NavigationLoop.create(vision_period_s=0.2)
+loop.on_imu(sample)          # 高频
+interface = loop.on_vision(vision)   # 低频，未到周期返回 None
+```
+
+测试见 `tests/test_loop.py`。
+
+### 开发校验（CI 与静态检查）
+
+- `pyproject.toml` 配置了 ruff（`E/F/W/I`）与 mypy 的较宽松规则。
+- `.github/workflows/tests.yml` 在 push/PR 时用多个 Python 版本跑测试套件；另有一个非阻塞的 lint 任务跑 `ruff` 与 `mypy`。
+
+```powershell
+ruff check .
+mypy src
+```
 
 ### 路径点与 TTC
 

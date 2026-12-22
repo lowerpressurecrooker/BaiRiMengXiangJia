@@ -1,17 +1,7 @@
 """用模拟数据跑通 IMU → 导航决策 → 播报事件。"""
 
-from navigation import ImuSample, NavigationCore, VisionObject, VisionResult
-
-
-def sample(timestamp: float, vertical: float, gyro: float = 0.0, heading: float = 0.0) -> ImuSample:
-    return ImuSample(
-        timestamp=timestamp,
-        acceleration_x=0.0,
-        acceleration_y=0.0,
-        acceleration_z=vertical,
-        gyro_z_deg_s=gyro,
-        heading_deg=heading,
-    )
+from navigation import NavigationCore, VisionObject, VisionResult
+from navigation.simulation import pulse_samples
 
 
 def feed_walking(
@@ -20,12 +10,9 @@ def feed_walking(
 ) -> float:
     """喂入交替的垂直加速度，模拟正常行走步态。"""
 
-    timestamp = start
-    for index in range(ticks):
-        vertical = 11.1 if index % 2 == 0 else 9.2
-        core.on_sensor_sample(sample(timestamp, vertical, gyro, heading))
-        timestamp += step
-    return timestamp
+    for sample in pulse_samples(start, ticks, step=step, heading=heading, gyro=gyro):
+        core.on_sensor_sample(sample)
+    return start + ticks * step
 
 
 def show(label: str, event) -> None:

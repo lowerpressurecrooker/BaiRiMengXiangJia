@@ -7,7 +7,7 @@ IMU 负责预测（PDR 积分），识别到已知地标后用「相对方向 + 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from math import cos, radians, sin
+from math import cos, hypot, radians, sin
 
 from .models import ImuSample, Landmark, LandmarkObservation, Pose
 from .pdr import PdrTracker
@@ -30,6 +30,7 @@ class SensorFusion:
     pdr: PdrTracker = field(default_factory=PdrTracker)
     landmarks: dict[str, Landmark] = field(default_factory=dict)
     min_confidence: float = 0.5
+    max_jump_m: float | None = None
     last_pose: Pose | None = field(default=None, init=False)
 
     def add_landmark(self, landmark: Landmark) -> None:
@@ -56,8 +57,17 @@ class SensorFusion:
             else BEARING_BY_DIRECTION.get(best.direction, 0.0)
         )
         absolute = self.pdr.heading_deg + bearing
-        self.pdr.x = landmark.x - best.distance_m * sin(radians(absolute))
-        self.pdr.y = landmark.y - best.distance_m * cos(radians(absolute))
+        new_x = landmark.x - best.distance_m * sin(radians(absolute))
+        new_y = landmark.y - best.distance_m * cos(radians(absolute))
+
+        if self.max_jump_m is not None:
+            jump = hypot(new_x - self.pdr.x, new_y - self.pdr.y)
+            if jump > self.max_jump_m:
+                # 与当前位姿偏差过大，判为错误校正，拒绝。
+                return None
+
+        self.pdr.x = new_x
+        self.pdr.y = new_y
         self.last_pose = Pose(
             best.timestamp, self.pdr.x, self.pdr.y, self.pdr.heading_deg,
             self.pdr.steps, "landmark",

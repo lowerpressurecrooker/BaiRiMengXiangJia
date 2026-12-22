@@ -6,27 +6,14 @@
 3. 保存并恢复路径进度与位姿（模拟 App 重启）。
 """
 
-from math import cos, pi
-
 from navigation import (
-    ImuSample,
     NavigationConfig,
     NavigationCore,
     NavigationSegmenter,
     SessionRecorder,
     VisionResult,
 )
-
-GRAVITY = 9.81
-
-
-def walk(start: float, seconds: float, dt: float = 0.02, heading: float = 0.0):
-    count = int(seconds / dt)
-    for index in range(count):
-        timestamp = start + index * dt
-        phase = 2 * pi * 1.7 * (index * dt)
-        az = GRAVITY + 1.5 * (1 - cos(phase)) / 2
-        yield ImuSample(timestamp, 0.0, 0.0, az, 0.0, heading)
+from navigation.simulation import walk_samples
 
 
 def main() -> None:
@@ -43,7 +30,7 @@ def main() -> None:
     # 2. 设定一条多目标路径，走一小段。
     core.set_path([(0.0, 10.0), (0.0, 20.0)])
     timestamp = 1.0
-    for sample in walk(1.0, 6.0):
+    for sample in walk_samples(1.0, 6.0):
         core.on_sensor_sample(sample)
         timestamp = sample.timestamp
     interface = core.on_vision_result(VisionResult(timestamp, objects=()))

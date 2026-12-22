@@ -61,13 +61,20 @@ class AnnounceConfig:
 
 
 @dataclass
+class FusionConfig:
+    min_confidence: float = 0.5
+    max_jump_m: float | None = None
+
+
+@dataclass
 class NavigationConfig:
-    """    四个组件的阈值集合，可保存为 JSON 或从 JSON/校准结果加载。"""
+    """各组件的阈值集合，可保存为 JSON 或从 JSON/校准结果加载。"""
 
     motion: MotionConfig = field(default_factory=MotionConfig)
     spatial: SpatialConfig = field(default_factory=SpatialConfig)
     planner: PlannerConfig = field(default_factory=PlannerConfig)
     announce: AnnounceConfig = field(default_factory=AnnounceConfig)
+    fusion: FusionConfig = field(default_factory=FusionConfig)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -75,6 +82,7 @@ class NavigationConfig:
             "spatial": asdict(self.spatial),
             "planner": asdict(self.planner),
             "announce": asdict(self.announce),
+            "fusion": asdict(self.fusion),
         }
 
     @classmethod
@@ -84,6 +92,7 @@ class NavigationConfig:
             spatial=_build(SpatialConfig, raw.get("spatial")),
             planner=_build(PlannerConfig, raw.get("planner")),
             announce=_build(AnnounceConfig, raw.get("announce")),
+            fusion=_build(FusionConfig, raw.get("fusion")),
         )
 
     @classmethod
@@ -122,6 +131,7 @@ class NavigationConfig:
         """把配置套用到 `NavigationCore`；IMU 估计器会换成新实例。"""
 
         core.motion_estimator = self.create_estimator()
+        _assign(core.fusion, asdict(self.fusion))
         _assign(core.decision.planner, asdict(self.planner))
         _assign(core.decision.planner.tracker, asdict(self.spatial))
         _assign(core.decision.planner.gate, asdict(self.announce))
