@@ -17,6 +17,7 @@ from .models import (
 )
 from .motion import MotionStateEstimator
 from .query import QueryHandler, QueryResponse
+from .session import SessionRecorder
 
 
 @dataclass
@@ -31,13 +32,19 @@ class NavigationCore:
     fusion: SensorFusion = field(default_factory=SensorFusion)
     decision: DecisionEngine = field(default_factory=DecisionEngine)
     query_handler: QueryHandler = field(default_factory=QueryHandler)
+    recorder: SessionRecorder | None = None
     _motion: MotionState | None = field(default=None, init=False)
     _last_timestamp: float = field(default=0.0, init=False)
     _last_interface: NavInterface | None = field(default=None, init=False)
 
     @classmethod
-    def create(cls) -> "NavigationCore":
-        return cls()
+    def create(cls, recorder: SessionRecorder | None = None) -> "NavigationCore":
+        return cls(recorder=recorder)
+
+    def attach_recorder(self, recorder: SessionRecorder) -> None:
+        """挂载会话记录器，之后每次决策和追问都会被记录。"""
+
+        self.recorder = recorder
 
     def add_landmark(self, landmark: Landmark) -> None:
         self.fusion.add_landmark(landmark)
@@ -72,6 +79,8 @@ class NavigationCore:
         interface = self.decision.update(result, self._motion, self.fusion.pose())
         self._last_timestamp = result.timestamp
         self._last_interface = interface
+        if self.recorder is not None:
+            self.recorder.record_interface(interface, result)
         return interface
 
     def answer_query(self, query_text: str) -> QueryResponse:
@@ -88,9 +97,14 @@ class NavigationCore:
         distance_to_goal = (
             self._last_interface.distance_to_goal_m if self._last_interface else None
         )
-        return self.query_handler.answer(
+        response = self.query_handler.answer(
             query_text, state, last_text, last_action, distance_to_goal
         )
+        if self.recorder is not None:
+            self.recorder.record_query(
+                query_text, response, self._last_timestamp or None
+            )
+        return response
 
     @property
     def pose(self) -> Pose:

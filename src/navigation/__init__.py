@@ -20,6 +20,7 @@ from .pdr import PdrTracker, StepDetector, StrideLengthEstimator
 from .planner import ACTION_VOCABULARY, NavigationPlanner
 from .priority import is_urgent, rank, should_interrupt
 from .query import QueryHandler, QueryResponse
+from .session import SessionEntry, SessionRecorder, vision_summary
 from .spatial import SpatialTracker
 
 __all__ = [
@@ -39,6 +40,8 @@ __all__ = [
     "QueryHandler",
     "QueryResponse",
     "SensorFusion",
+    "SessionEntry",
+    "SessionRecorder",
     "SpatialState",
     "SpatialTracker",
     "StepDetector",
@@ -48,4 +51,5 @@ __all__ = [
     "is_urgent",
     "rank",
     "should_interrupt",
+    "vision_summary",
 ]

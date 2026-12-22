@@ -35,6 +35,7 @@ python examples/navigation_demo.py
 - `src/navigation/interface.py`：`NavInterface`（全局位置 + 下一步动作）。
 - `src/navigation/query.py`：`QueryHandler`，处理用户追问（“左边能走吗”“前面是什么”“再说一遍”）和“停”等命令，对应 `UserQuery` → 决策模块回路。
 - `src/navigation/priority.py`：播报优先级比较与打断策略（`rank`、`is_urgent`、`should_interrupt`），是 B ↔ C 的边界工具。
+- `src/navigation/session.py`：`SessionRecorder`，把每帧导航事件与用户追问存成可回放 JSON 日志，用于验收和复现。
 - `src/navigation/app_bridge.py`：`NavigationCore` 统一入口，串联运动状态、融合定位与决策引擎，输出 `NavInterface`，并通过 `answer_query()` 应答追问。
 - `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult` 和地标观测（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
@@ -88,6 +89,21 @@ response = core.answer_query("停")           # action="停下"，priority="high
 ```
 
 `should_interrupt(new_priority, playing_priority)` 告诉 C 紧急提示是否可以打断普通播报（等级更高才打断）。测试见 `tests/test_query.py`、`tests/test_priority.py`。
+
+### 会话记录与回放
+
+给 `NavigationCore` 挂上 `SessionRecorder` 后，每次决策和追问都会自动记录，可导出 JSON 便于验收与复现：
+
+```python
+recorder = SessionRecorder()
+core = NavigationCore.create(recorder)
+# ... 正常喂 IMU 与视觉、调用 answer_query ...
+recorder.save("session.json")                       # 导出
+loaded = SessionRecorder.load("session.json")       # 加载
+loaded.replay(lambda entry: print(entry.to_dict())) # 按顺序回放
+```
+
+记录类型：`interface`（导航接口 + 当帧视觉摘要）、`query`（用户追问与应答）。测试见 `tests/test_session.py`。
 
 ### 路径点与 TTC
 
