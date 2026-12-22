@@ -30,7 +30,9 @@ python examples/navigation_demo.py
 - `src/navigation/spatial.py`：维护短时间空间状态（朝向、最近转向、可通行区域、障碍物靠近趋势、路口/门口/楼梯附近）。
 - `src/navigation/planner.py`：结合视觉与运动状态生成导航建议，包含动作词表、优先级排序、漏检维持和重复提示抑制。
 - `src/navigation/app_bridge.py`：App 接线入口，连接视觉输入、IMU 输入和导航事件输出。
+- `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult`（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
+- `examples/vision_adapter_demo.py`：把原始检测结果经适配层转成导航事件。
 
 ### 统一动作词汇
 
