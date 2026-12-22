@@ -16,6 +16,7 @@ from .models import (
     VisionResult,
 )
 from .motion import MotionStateEstimator
+from .query import QueryHandler, QueryResponse
 
 
 @dataclass
@@ -29,7 +30,10 @@ class NavigationCore:
     motion_estimator: MotionStateEstimator = field(default_factory=MotionStateEstimator)
     fusion: SensorFusion = field(default_factory=SensorFusion)
     decision: DecisionEngine = field(default_factory=DecisionEngine)
+    query_handler: QueryHandler = field(default_factory=QueryHandler)
     _motion: MotionState | None = field(default=None, init=False)
+    _last_timestamp: float = field(default=0.0, init=False)
+    _last_interface: NavInterface | None = field(default=None, init=False)
 
     @classmethod
     def create(cls) -> "NavigationCore":
@@ -65,7 +69,23 @@ class NavigationCore:
 
         if self._motion is None:
             return None
-        return self.decision.update(result, self._motion, self.fusion.pose())
+        interface = self.decision.update(result, self._motion, self.fusion.pose())
+        self._last_timestamp = result.timestamp
+        self._last_interface = interface
+        return interface
+
+    def answer_query(self, query_text: str) -> QueryResponse:
+        """C 把用户的追问或命令交进来；B 结合最新空间状态作答。
+
+        返回的文本通过 `QueryResponse.text` 交给 C 播报。
+        """
+
+        state = None
+        if self._last_timestamp > 0.0:
+            state = self.decision.planner.tracker.snapshot(self._last_timestamp)
+        last_text = self._last_interface.text if self._last_interface else None
+        last_action = self._last_interface.action if self._last_interface else None
+        return self.query_handler.answer(query_text, state, last_text, last_action)
 
     @property
     def pose(self) -> Pose:

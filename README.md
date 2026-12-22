@@ -33,7 +33,9 @@ python examples/navigation_demo.py
 - `src/navigation/planner.py`：结合视觉与运动状态生成导航建议，包含动作词表、优先级排序、漏检维持和重复提示抑制。
 - `src/navigation/decision.py`：`DecisionEngine` 状态机，结合目标点与障碍物输出避障/导航指令。
 - `src/navigation/interface.py`：`NavInterface`（全局位置 + 下一步动作）。
-- `src/navigation/app_bridge.py`：`NavigationCore` 统一入口，串联运动状态、融合定位与决策引擎，输出 `NavInterface`。
+- `src/navigation/query.py`：`QueryHandler`，处理用户追问（“左边能走吗”“前面是什么”“再说一遍”）和“停”等命令，对应 `UserQuery` → 决策模块回路。
+- `src/navigation/priority.py`：播报优先级比较与打断策略（`rank`、`is_urgent`、`should_interrupt`），是 B ↔ C 的边界工具。
+- `src/navigation/app_bridge.py`：`NavigationCore` 统一入口，串联运动状态、融合定位与决策引擎，输出 `NavInterface`，并通过 `answer_query()` 应答追问。
 - `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult` 和地标观测（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
 - `examples/vision_adapter_demo.py`：把原始检测结果经适配层转成导航事件。
@@ -71,6 +73,19 @@ interface = core.on_vision_result(vision)                  # 视觉 -> NavInterf
 ```
 
 `on_vision_result` 返回 `NavInterface`（含 `position` 与 `action`）；首个 IMU 采样之前返回 `None`。
+
+### 用户追问与控制命令
+
+C 的语音模块把识别到的用户问题或命令转成文字，交给 `NavigationCore.answer_query()`；B 用最新空间状态作答，返回 `QueryResponse`（含 `text`、`action`、`priority`）交给 C 播报。
+
+```python
+response = core.answer_query("左边能走吗")   # -> QueryResponse(text="左侧可以通行。")
+response = core.answer_query("前面是什么")   # 描述前方最近障碍或区域
+response = core.answer_query("再说一遍")     # 重复上一条导航提示
+response = core.answer_query("停")           # action="停下"，priority="high"
+```
+
+`should_interrupt(new_priority, playing_priority)` 告诉 C 紧急提示是否可以打断普通播报（等级更高才打断）。测试见 `tests/test_query.py`、`tests/test_priority.py`。
 
 ### 路径点与 TTC
 

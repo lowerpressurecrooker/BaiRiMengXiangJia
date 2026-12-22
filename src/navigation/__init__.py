@@ -18,6 +18,8 @@ from .models import (
 from .motion import MotionStateEstimator
 from .pdr import PdrTracker, StepDetector, StrideLengthEstimator
 from .planner import ACTION_VOCABULARY, NavigationPlanner
+from .priority import is_urgent, rank, should_interrupt
+from .query import QueryHandler, QueryResponse
 from .spatial import SpatialTracker
 
 __all__ = [
@@ -34,6 +36,8 @@ __all__ = [
     "NavigationPlanner",
     "PdrTracker",
     "Pose",
+    "QueryHandler",
+    "QueryResponse",
     "SensorFusion",
     "SpatialState",
     "SpatialTracker",
@@ -41,4 +45,7 @@ __all__ = [
     "StrideLengthEstimator",
     "VisionObject",
     "VisionResult",
+    "is_urgent",
+    "rank",
+    "should_interrupt",
 ]
