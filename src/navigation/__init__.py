@@ -2,6 +2,13 @@
 
 from .announce import AnnouncementGate
 from .app_bridge import NavigationCore
+from .config import (
+    AnnounceConfig,
+    MotionConfig,
+    NavigationConfig,
+    PlannerConfig,
+    SpatialConfig,
+)
 from .decision import DecisionEngine
 from .fusion import SensorFusion
 from .interface import NavInterface
@@ -26,24 +33,29 @@ from .spatial import SpatialTracker
 
 __all__ = [
     "ACTION_VOCABULARY",
+    "AnnounceConfig",
     "AnnouncementGate",
     "DecisionEngine",
     "ImuSample",
     "Landmark",
     "LandmarkObservation",
+    "MotionConfig",
     "MotionState",
     "MotionStateEstimator",
     "NavInterface",
+    "NavigationConfig",
     "NavigationCore",
     "NavigationEvent",
     "NavigationPlanner",
     "PdrTracker",
+    "PlannerConfig",
     "Pose",
     "QueryHandler",
     "QueryResponse",
     "SensorFusion",
     "SessionEntry",
     "SessionRecorder",
+    "SpatialConfig",
     "SpatialState",
     "SpatialTracker",
     "StepDetector",

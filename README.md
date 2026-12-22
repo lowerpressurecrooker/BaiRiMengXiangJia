@@ -37,6 +37,7 @@ python examples/navigation_demo.py
 - `src/navigation/priority.py`：播报优先级比较与打断策略（`rank`、`is_urgent`、`should_interrupt`），是 B ↔ C 的边界工具。
 - `src/navigation/session.py`：`SessionRecorder`，把每帧导航事件与用户追问存成可回放 JSON 日志，用于验收和复现。
 - `src/navigation/announce.py`：`AnnouncementGate`，连续障碍/岔路的去重状态机：岔路闩锁只播报一次、动作抖动抑制。
+- `src/navigation/config.py`：`NavigationConfig`，集中所有阈值，支持 JSON 读写与套用到各组件（可直接读取 `calibrate_imu.py` 的输出）。
 - `src/navigation/app_bridge.py`：`NavigationCore` 统一入口，串联运动状态、融合定位与决策引擎，输出 `NavInterface`，并通过 `answer_query()` 应答追问。
 - `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult` 和地标观测（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
@@ -114,6 +115,24 @@ loaded.replay(lambda entry: print(entry.to_dict())) # 按顺序回放
 - 抖动抑制：`switch_guard_s`（默认 1.5s）内改变障碍动作时，只有新事件优先级更高或距离明显更近（`closer_margin_m`）才允许替换。
 
 阈值可通过 `AnnouncementGate` 构造参数调整；测试见 `tests/test_announce.py`。
+
+### 统一配置
+
+`NavigationConfig` 把 `MotionStateEstimator`、`SpatialTracker`、`NavigationPlanner`、`AnnouncementGate` 的阈值集中管理：
+
+```python
+from navigation import NavigationConfig
+
+config = NavigationConfig.load("config.json")        # 从 JSON 加载
+config = NavigationConfig.from_calibration("thresholds.json")  # 直接读校准结果
+core = NavigationCore.create()
+config.apply_core(core)                              # 套用到统一入口
+
+config.create_planner()                              # 或直接构造配好阈值的组件
+config.save("config.json")
+```
+
+注意 `apply_core` 会替换 `motion_estimator` 实例（IMU 估计器带窗口状态）；其余组件就地更新。测试见 `tests/test_config.py`。
 
 ### 路径点与 TTC
 
