@@ -36,6 +36,7 @@ python examples/navigation_demo.py
 - `src/navigation/query.py`：`QueryHandler`，处理用户追问（“左边能走吗”“前面是什么”“再说一遍”）和“停”等命令，对应 `UserQuery` → 决策模块回路。
 - `src/navigation/priority.py`：播报优先级比较与打断策略（`rank`、`is_urgent`、`should_interrupt`），是 B ↔ C 的边界工具。
 - `src/navigation/session.py`：`SessionRecorder`，把每帧导航事件与用户追问存成可回放 JSON 日志，用于验收和复现。
+- `src/navigation/announce.py`：`AnnouncementGate`，连续障碍/岔路的去重状态机：岔路闩锁只播报一次、动作抖动抑制。
 - `src/navigation/app_bridge.py`：`NavigationCore` 统一入口，串联运动状态、融合定位与决策引擎，输出 `NavInterface`，并通过 `answer_query()` 应答追问。
 - `src/vision/adapter.py`：把手机端检测管线输出翻译成 `VisionResult` 和地标观测（成员 A ↔ B 的接线）。
 - `examples/navigation_demo.py`：使用模拟数据跑通障碍物绕行、台阶、漏检维持、转身过滤和路口。
@@ -104,6 +105,15 @@ loaded.replay(lambda entry: print(entry.to_dict())) # 按顺序回放
 ```
 
 记录类型：`interface`（导航接口 + 当帧视觉摘要）、`query`（用户追问与应答）。测试见 `tests/test_session.py`。
+
+### 连续障碍与岔路去重
+
+`NavigationPlanner` 内部用 `AnnouncementGate` 过滤“是否真的值得播报”，避免同一路口或左右来回跳的动作被反复提示：
+
+- 岔路闩锁：同一路口只播报一次，离开路口区域后再次进入才重新播报；
+- 抖动抑制：`switch_guard_s`（默认 1.5s）内改变障碍动作时，只有新事件优先级更高或距离明显更近（`closer_margin_m`）才允许替换。
+
+阈值可通过 `AnnouncementGate` 构造参数调整；测试见 `tests/test_announce.py`。
 
 ### 路径点与 TTC
 

@@ -1,5 +1,6 @@
 """空间状态追踪、定位与导航决策模块（组员 B）。"""
 
+from .announce import AnnouncementGate
 from .app_bridge import NavigationCore
 from .decision import DecisionEngine
 from .fusion import SensorFusion
@@ -25,6 +26,7 @@ from .spatial import SpatialTracker
 
 __all__ = [
     "ACTION_VOCABULARY",
+    "AnnouncementGate",
     "DecisionEngine",
     "ImuSample",
     "Landmark",

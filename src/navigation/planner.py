@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .announce import AnnouncementGate
 from .models import MotionState, NavigationEvent, SpatialState, VisionObject, VisionResult
 from .spatial import DOOR_TYPES, JUNCTION_TYPES, STAIR_TYPES, SpatialTracker
 
@@ -43,6 +44,7 @@ class NavigationPlanner:
     ttc_critical_s: float = 1.0
     ttc_high_s: float = 2.0
     tracker: SpatialTracker = field(default_factory=SpatialTracker)
+    gate: AnnouncementGate = field(default_factory=AnnouncementGate)
     _last_key: tuple[str, str, str] | None = None
     _last_time: float = float("-inf")
 
@@ -64,14 +66,17 @@ class NavigationPlanner:
             return None
 
         state = self.tracker.snapshot(now)
+        self.gate.observe(state)
         threshold = self.confidence_threshold
         if motion.movement in ("stationary", "stopped"):
             threshold = max(threshold, self.stationary_confidence_threshold)
 
         candidates = [obj for obj in vision.objects if obj.confidence >= threshold]
         if candidates:
-            return self._obstacle_event(now, max(candidates, key=self._urgency), state)
-        return self._maintained_event(now, motion, state)
+            event = self._obstacle_event(now, max(candidates, key=self._urgency), state)
+        else:
+            event = self._maintained_event(now, motion, state)
+        return self.gate.filter(event, now)
 
     def _obstacle_event(
         self, now: float, target: VisionObject, state: SpatialState, maintained: bool = False
